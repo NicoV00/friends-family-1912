@@ -14,23 +14,27 @@ uniform vec2 tileGrid;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 imageAt(vec2 p){
   float ny=abs((p.y-size.y*.5)/(size.y*.5));
-  float arc=1.-sqrt(max(0.,1.-pow(min(1.,ny)*.98,2.)));
+  float arc=ny*ny*(.55+.45*ny);
   float mobile=1.-smoothstep(600.,900.,size.x);
-  float expansion=mix(.58,.68,smoothstep(0.,size.y,p.y))+mobile*.13;
+  float expansion=mix(.58,.68,smoothstep(0.,size.y,p.y))+mobile*.03;
   float curvedWidth=.59+mobile*.02+expansion*arc;
   float squeeze=mix(curvedWidth,1.,reduced);
   float x=.5+(p.x/size.x-.5)/squeeze;
-  float y=fract(p.y/size.y+time*.051);
+  float y=p.y/size.y+time*.051;
   vec4 ink=texture2D(poster,vec2(clamp(x,0.,1.),1.-y));
   // Only the glyph mask scrolls; the photo is anchored to the viewport.
   // Plane displacement and RGB splitting still affect both layers.
   vec2 photoUV=p/size;
   float viewportAspect=size.x/size.y;
   float photoAspect=photoSize.x/photoSize.y;
-  if(viewportAspect<photoAspect)photoUV.x=.5+(photoUV.x-.5)*viewportAspect/photoAspect;
-  else photoUV.y=.5+(photoUV.y-.5)*photoAspect/viewportAspect;
+  // Cover-fit, centred on the tower (x≈.62 of the photo), sky anchored at the top.
+  if(viewportAspect<photoAspect){
+    float span=viewportAspect/photoAspect;
+    float c=clamp(.62,span*.5,1.-span*.5);
+    photoUV.x=c+(photoUV.x-.5)*span;
+  }else photoUV.y*=photoAspect/viewportAspect;
   vec3 photo=texture2D(photograph,vec2(photoUV.x,1.-photoUV.y)).rgb;
-  photo=mix(photo,vec3(.863,.937,1.),.29);
+  photo=mix(photo,vec3(.863,.937,1.),.3);
   return photo*ink.a*step(0.,x)*step(x,1.);
 }
 void main(){
@@ -48,14 +52,37 @@ async function makePoster(maxTextureSize:number){
   const ctx=canvas.getContext('2d')!;
   // Keep the original poster layout in logical units, rasterized at high resolution.
   ctx.scale(canvas.width/1200,canvas.height/1500);
-  const lines=[['FAMILY',295],['& FRIENDS',137],['EMILE SABADO 19/12',145],['VINCENZO',350],['ANTUAN1101',240],['NIOZ',333]] as const;
-  let y=8;
+  // Match the reference's individual glyph widths; these are drawn shapes,
+  // not six strings squeezed to one common width.
+  const rows=[
+    {text:'FAMILY',height:300,width:1176,weights:[104,150,197,62,69,153]},
+    {text:'& FRIENDS',height:136,width:1165,weights:[112,26,95,102,52,110,105,106,98]},
+    {text:'EMILE SABADO 19/12',height:152,width:1176,weights:null},
+    {text:'VINCENZO',height:360,width:1188,weights:[118,52,108,110,103,108,105,118]},
+    {text:'ANTUAN1101',height:246,width:1170,weights:[107,107,96,104,107,107,56,56,106,56]},
+    {text:'NIOZ',height:306,width:1188,weights:[222,84,232,174]},
+  ];
+  let y=0;
   ctx.fillStyle='#fff';ctx.font='200px ImpactEvent';ctx.textAlign='left';ctx.textBaseline='alphabetic';
-  for(const [text,height] of lines){
-    const metrics=ctx.measureText(text);
-    const ascent=metrics.actualBoundingBoxAscent,descent=metrics.actualBoundingBoxDescent;
-    ctx.save();ctx.translate(12,y);ctx.scale(1176/metrics.width,(height-12)/(ascent+descent));
-    ctx.fillText(text,0,ascent);ctx.restore();y+=height;
+  for(const [rowIndex,row] of rows.entries()){
+    const gap=10;
+    const weights=row.weights??[...row.text].map(char=>char===' '?12:ctx.measureText(char).width);
+    const total=weights.reduce((sum,value)=>sum+value,0);
+    const tracking=rowIndex===2?2:4;
+    const available=row.width-tracking*(row.text.length-1);
+    let x=(1200-row.width)/2;
+    for(const [index,char] of [...row.text].entries()){
+      const width=available*weights[index]/total;
+      if(char!==' '){
+        const metrics=ctx.measureText(char);
+        const inkWidth=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
+        const inkHeight=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
+        ctx.save();ctx.translate(x,y);ctx.scale(width/inkWidth,(row.height-gap)/inkHeight);
+        ctx.fillText(char,metrics.actualBoundingBoxLeft,metrics.actualBoundingBoxAscent);ctx.restore();
+      }
+      x+=width+tracking;
+    }
+    y+=row.height;
   }
   return canvas;
 }
@@ -67,7 +94,7 @@ export async function initFriends(){
   if(!gl)return;
   const maxTextureSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const source=await makePoster(maxTextureSize);
-  const photograph=new Image();photograph.src='/palacio-salvo-hd.jpg';await photograph.decode();
+  const photograph=new Image();photograph.src='/palacio-salvo-cielo.png';await photograph.decode();
   const compile=(type:number,code:string)=>{const shader=gl.createShader(type)!;gl.shaderSource(shader,code);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader)||'Shader error');return shader;};
   const program=gl.createProgram()!;gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'Link error');gl.useProgram(program);
   const geometry=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,geometry);
@@ -78,6 +105,7 @@ export async function initFriends(){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
   // Mipmaps stop fine glyph edges from shimmering in the curved waist.
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
