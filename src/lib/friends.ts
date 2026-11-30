@@ -9,7 +9,9 @@ varying vec2 sourcePixel;
 varying float tileForce;
 uniform sampler2D poster, photograph;
 uniform vec2 size, pointer, photoSize;
-uniform float time, energy, reduced, enter;
+uniform float time, energy, reduced;
+uniform float rowP[6];
+const float B1=.2,B2=.29067,B3=.392,B4=.632,B5=.796;
 uniform vec2 tileGrid;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 imageAt(vec2 p){
@@ -19,9 +21,18 @@ vec3 imageAt(vec2 p){
   float expansion=mix(.58,.68,smoothstep(0.,size.y,p.y))+mobile*.03;
   float curvedWidth=.59+mobile*.02+expansion*arc;
   float squeeze=mix(curvedWidth,1.,reduced);
-  float x=.5+(p.x/size.x-enter-.5)/squeeze;
+  float x=.5+(p.x/size.x-.5)/squeeze;
   float y=p.y/size.y+time*.051;
-  vec4 ink=texture2D(poster,vec2(clamp(x,0.,1.),1.-y));
+  // Intro: each line rises into its own slot from below, staggered.
+  float ty=fract(y),lo=0.,hi=B1,prog=rowP[0];
+  if(ty>=B1){lo=B1;hi=B2;prog=rowP[1];}
+  if(ty>=B2){lo=B2;hi=B3;prog=rowP[2];}
+  if(ty>=B3){lo=B3;hi=B4;prog=rowP[3];}
+  if(ty>=B4){lo=B4;hi=B5;prog=rowP[4];}
+  if(ty>=B5){lo=B5;hi=1.;prog=rowP[5];}
+  float ty2=ty-(1.-prog)*(hi-lo);
+  // Sample with the continuous y (not fract) so mip selection doesn't jump at the loop seam.
+  vec4 ink=texture2D(poster,vec2(clamp(x,0.,1.),1.-(y-ty+ty2)))*step(lo,ty2)*step(ty,.998);
   // Only the glyph mask scrolls; the photo is anchored to the viewport.
   // Plane displacement and RGB splitting still affect both layers.
   vec2 photoUV=p/size;
@@ -91,7 +102,7 @@ export async function initFriends(){
   const host=document.querySelector<HTMLElement>('.moving-poster')!;
   const canvas=host.querySelector('canvas')!;
   const gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:true});
-  if(!gl)return;
+  if(!gl){host.classList.add('no-gl');return;}
   const maxTextureSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const source=await makePoster(maxTextureSize);
   const photograph=new Image();photograph.src='/palacio-salvo-cielo.png';await photograph.decode();
@@ -122,7 +133,7 @@ export async function initFriends(){
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photoSource);
   gl.uniform1i(gl.getUniformLocation(program,'photograph'),1);
   gl.uniform2f(gl.getUniformLocation(program,'photoSize'),photograph.width,photograph.height);
-  const uniforms=Object.fromEntries(['size','pointer','time','energy','reduced','enter'].map(name=>[name,gl.getUniformLocation(program,name)]));
+  const uniforms=Object.fromEntries(['size','pointer','time','energy','reduced'].map(name=>[name,gl.getUniformLocation(program,name)]));
   const field=new Float32Array(120);
   const gridLocation=gl.getUniformLocation(program,'tileGrid');
   let columns=5,rows=5,activePointer=-1;
@@ -131,6 +142,7 @@ export async function initFriends(){
   const toggle=document.querySelector<HTMLButtonElement>('.motion-toggle')!;
   let paused=false,visible=true,frame=0,previous=0,elapsed=0,energy=0,target=0,lastTouch=0,speed=1,dragging=false;
   let introStart=performance.now();
+  const rowLocation=gl.getUniformLocation(program,'rowP[0]');
   const vertices=new Float32Array(60*6*5);
   const draw=()=>{
     const width=host.clientWidth,height=host.clientHeight;
@@ -151,13 +163,13 @@ export async function initFriends(){
       }
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,geometry);gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,cursor),gl.DYNAMIC_DRAW);
-    const t=preference.matches?1:Math.min(1,(performance.now()-introStart)/1100);gl.uniform1f(uniforms.enter,1-(t===1?1:1-Math.pow(2,-10*t))*1);gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.reduced,preference.matches?1:0);
+    const since=performance.now()-introStart;gl.uniform1fv(rowLocation,[0,1,2,3,4,5].map(i=>{const t=preference.matches?1:Math.max(0,Math.min(1,(since-i*110)/850));return t===1?1:1-Math.pow(2,-10*t);}));gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.reduced,preference.matches?1:0);
     gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,columns*rows*6);
   };
   const tick=(now:number)=>{
     frame=0;if(paused||document.hidden||!visible||preference.matches){previous=0;return;}
     const actualDt=previous?(now-previous)/1000:0;
-    const dt=Math.min(actualDt,.05);previous=now;if(!dragging){speed+=(1-speed)*(1-Math.exp(-1.8*dt));elapsed+=speed*dt;}
+    const dt=Math.min(actualDt,.05);previous=now;if(!dragging){speed+=(1-speed)*(1-Math.exp(-.85*dt));elapsed+=speed*dt;}
     const decay=Math.exp(-3.2*actualDt);for(let i=0;i<field.length;i++){field[i]*=decay;if(Math.abs(field[i])<.00015)field[i]=0;}
     if(lastTouch&&now-lastTouch>220)target=0;
     energy+=(target-energy)*(1.-Math.exp(-dt*(target>energy?14:3.5)));
@@ -187,28 +199,28 @@ export async function initFriends(){
     gl.uniform2f(uniforms.pointer,x*rect.width,y*rect.height);target=1;lastTouch=performance.now();
   };
   // Infinite carousel: wheel / drag push the loop, then it eases back to base speed.
-  let dragY=-1,dragT=0;
+  let dragY=-1,dragT=0,carry=1;
   host.addEventListener('wheel',event=>{
     if(paused||preference.matches)return;event.preventDefault();
     const delta=event.deltaMode===1?event.deltaY*16:event.deltaY;
-    speed=Math.max(-40,Math.min(40,speed+delta*.012));resume();
+    speed=Math.max(-60,Math.min(60,speed+delta*.007));resume();
   },{passive:false});
   host.addEventListener('pointerdown',event=>{
     if(paused||preference.matches||event.pointerType==='mouse'&&event.button!==0)return;
-    activePointer=event.pointerId;dragY=event.clientY;dragT=performance.now();dragging=true;
+    activePointer=event.pointerId;dragY=event.clientY;dragT=performance.now();dragging=true;carry=speed;
     host.setPointerCapture(event.pointerId);resume();
   });
   host.addEventListener('pointermove',event=>{
     if(event.pointerId!==activePointer)return;
     const now=performance.now(),dy=event.clientY-dragY,dt=Math.max(8,now-dragT)/1000;
     const step=-dy/host.clientHeight/.051;
-    elapsed+=step;speed+=((step/dt)-speed)*.5;speed=Math.max(-40,Math.min(40,speed));
+    elapsed+=step;speed+=((step/dt)-speed)*.6;speed=Math.max(-60,Math.min(60,speed));
     dragY=event.clientY;dragT=now;draw();
   });
   const release=(event:PointerEvent)=>{
     if(event.pointerId!==activePointer)return;
     activePointer=-1;dragging=false;
-    if(performance.now()-dragT>90)speed=1;
+    if(performance.now()-dragT>120)speed=1;else speed=Math.max(-60,Math.min(60,carry+Math.max(-10,Math.min(10,speed*.45))));
     if(host.hasPointerCapture(event.pointerId))host.releasePointerCapture(event.pointerId);
   };
   host.addEventListener('pointerup',release);

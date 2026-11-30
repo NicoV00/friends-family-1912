@@ -7,12 +7,12 @@ import '../styles/friends.css';
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
-  <meta name="description" content="Family & Friends. Emile, sábado 19/12. Vincenzo, Antuan1101, Nioz. Tickets: 1 x $500, 2 x $800." />
+  <meta name="description" content="Family & Friends. Emile, sábado 19/12. Vincenzo, Antuan1101, Nioz. Entradas: 1 x $500, 2 x $800." />
   <title>Family & Friends — Emile 19/12</title>
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://friends-family-1912.vercel.app/" />
   <meta property="og:title" content="Family & Friends — Emile, sábado 19/12" />
-  <meta property="og:description" content="Vincenzo, Antuan1101, Nioz. Tickets: 1 x $500, 2 x $800." />
+  <meta property="og:description" content="Vincenzo, Antuan1101, Nioz. Entradas: 1 x $500, 2 x $800." />
   <meta property="og:image" content="https://friends-family-1912.vercel.app/og-flyer.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1080" />
@@ -32,14 +32,14 @@ import '../styles/friends.css';
         <h1 class="sr-only">Family &amp; Friends</h1>
         <p class="sr-only">Emile, sábado 19/12. Vincenzo, Antuan1101 y Nioz.</p>
       </div>
-      <a class="tickets-jump" href="#tickets">TICKETS &darr;</a>
+      <a class="tickets-jump" href="#tickets">ENTRADAS &darr;</a>
       <aside id="tickets" class="tickets" aria-labelledby="tickets-title">
-        <div class="ticket-prices"><h2 id="tickets-title">TICKETS</h2><p>1 X $500<br />2 X $800</p></div>
-        <div class="ticket-payment"><p class="account">ITAU: <span>3170670</span></p><p class="reference"><strong>IMPORTANTE:</strong> Poner en referencia nombre completo correspondiente a cada ticket.</p></div>
+        <div class="ticket-prices"><h2 id="tickets-title">ENTRADAS</h2><p>1 X $500<br />2 X $800</p></div>
+        <div class="ticket-payment"><p class="account">ITAU: <span>3170670</span></p><p class="reference"><strong>IMPORTANTE:</strong> Poner en referencia nombre completo correspondiente a cada entrada.</p></div>
       </aside>
       <button class="motion-toggle" type="button" aria-label="Pausar animación" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g class="icon-pause"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></g><g class="icon-play"><path d="M7 3.5 21 12 7 20.5z" /></g></svg></button>
     </section>
   </main>
-  <script>import { initFriends } from '../lib/friends'; initFriends().catch(console.error).finally(()=>document.documentElement.classList.add('intro'));</script>
+  <script>import { initFriends } from '../lib/friends'; initFriends().catch(error=>{console.error(error);document.querySelector('.moving-poster')?.classList.add('no-gl');}).finally(()=>document.documentElement.classList.add('intro'));</script>
 </body>
 </html>
