@@ -1,0 +1,169 @@
+const vertex=`attribute vec2 position, source;
+attribute float force;
+uniform vec2 size;
+varying vec2 sourcePixel;
+varying float tileForce;
+void main(){sourcePixel=source;tileForce=force;gl_Position=vec4(position.x/size.x*2.-1.,1.-position.y/size.y*2.,0.,1.);}`;
+const fragment=`precision highp float;
+varying vec2 sourcePixel;
+varying float tileForce;
+uniform sampler2D poster, photograph;
+uniform vec2 size, pointer, photoSize;
+uniform float time, energy, reduced;
+uniform vec2 tileGrid;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec3 imageAt(vec2 p){
+  float ny=abs((p.y-size.y*.5)/(size.y*.5));
+  float arc=1.-sqrt(max(0.,1.-pow(min(1.,ny)*.98,2.)));
+  float mobile=1.-smoothstep(600.,900.,size.x);
+  float expansion=mix(.58,.68,smoothstep(0.,size.y,p.y))+mobile*.05;
+  float curvedWidth=.59+mobile*.02+expansion*arc;
+  float squeeze=mix(curvedWidth,1.,reduced);
+  float x=.5+(p.x/size.x-.5)/squeeze;
+  float y=fract(p.y/size.y+time*.051);
+  vec4 ink=texture2D(poster,vec2(clamp(x,0.,1.),1.-y));
+  // Only the glyph mask scrolls; the photo is anchored to the viewport.
+  // Plane displacement and RGB splitting still affect both layers.
+  vec2 photoUV=p/size;
+  float viewportAspect=size.x/size.y;
+  float photoAspect=photoSize.x/photoSize.y;
+  if(viewportAspect<photoAspect)photoUV.x=.5+(photoUV.x-.5)*viewportAspect/photoAspect;
+  else photoUV.y=.5+(photoUV.y-.5)*photoAspect/viewportAspect;
+  vec3 photo=texture2D(photograph,vec2(photoUV.x,1.-photoUV.y)).rgb;
+  photo=mix(photo,vec3(.863,.937,1.),.29);
+  return photo*ink.a*step(0.,x)*step(x,1.);
+}
+void main(){
+  vec2 plane=sourcePixel;
+  float selectedForce=tileForce*(1.-reduced);
+  float seed=hash(floor(sourcePixel/size*tileGrid));
+  vec2 split=vec2(2.+seed*6.,(seed-.5)*4.)*selectedForce;
+  vec3 rgb=vec3(imageAt(plane+split).r,imageAt(plane).g,imageAt(plane-split).b);
+  gl_FragColor=vec4(rgb,1.);
+}`;
+
+async function makePoster(){
+  await document.fonts.load('100px ImpactEvent');
+  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1500;
+  const ctx=canvas.getContext('2d')!;
+  const lines=[['FAMILY',295],['& FRIENDS',137],['EMILE SABADO 19/12',145],['VINCENZO',350],['ANTUAN1101',240],['NIOZ',333]] as const;
+  let y=8;
+  ctx.fillStyle='#fff';ctx.font='200px ImpactEvent';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  for(const [text,height] of lines){
+    const metrics=ctx.measureText(text);
+    const ascent=metrics.actualBoundingBoxAscent,descent=metrics.actualBoundingBoxDescent;
+    ctx.save();ctx.translate(12,y);ctx.scale(1176/metrics.width,(height-12)/(ascent+descent));
+    ctx.fillText(text,0,ascent);ctx.restore();y+=height;
+  }
+  return canvas;
+}
+
+export async function initFriends(){
+  const host=document.querySelector<HTMLElement>('.moving-poster')!;
+  const canvas=host.querySelector('canvas')!;
+  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power',preserveDrawingBuffer:true});
+  if(!gl)return;
+  const source=await makePoster();
+  const photograph=new Image();photograph.src='/palacio-salvo.jpg';await photograph.decode();
+  const compile=(type:number,code:string)=>{const shader=gl.createShader(type)!;gl.shaderSource(shader,code);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader)||'Shader error');return shader;};
+  const program=gl.createProgram()!;gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'Link error');gl.useProgram(program);
+  const geometry=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,geometry);
+  for(const [name,count,offset] of [['position',2,0],['source',2,8],['force',1,16]] as const){
+    const attribute=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(attribute);gl.vertexAttribPointer(attribute,count,gl.FLOAT,false,20,offset);
+  }
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
+  gl.uniform1i(gl.getUniformLocation(program,'poster'),0);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photograph);
+  gl.uniform1i(gl.getUniformLocation(program,'photograph'),1);
+  gl.uniform2f(gl.getUniformLocation(program,'photoSize'),photograph.width,photograph.height);
+  const uniforms=Object.fromEntries(['size','pointer','time','energy','reduced'].map(name=>[name,gl.getUniformLocation(program,name)]));
+  const field=new Float32Array(120);
+  const gridLocation=gl.getUniformLocation(program,'tileGrid');
+  let columns=5,rows=5,activePointer=-1;
+  let pointerX=-1,pointerY=-1;
+  const preference=matchMedia('(prefers-reduced-motion: reduce)');
+  const toggle=document.querySelector<HTMLButtonElement>('.motion-toggle')!;
+  let paused=false,visible=true,frame=0,previous=0,elapsed=0,energy=0,target=0,lastTouch=0;
+  const vertices=new Float32Array(60*6*5);
+  const draw=()=>{
+    const width=host.clientWidth,height=host.clientHeight;
+    let cursor=0;
+    for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
+      const index=(row*columns+col)*2;
+      const dx=preference.matches?0:field[index],dy=preference.matches?0:field[index+1];
+      const force=Math.min(1,Math.hypot(dx,dy)*10);
+      const seed=Math.sin(col*127.1+row*311.7)*43758.5453;
+      const angle=(seed-Math.floor(seed)-.5)*force*.07;
+      const cosine=Math.cos(angle),sine=Math.sin(angle),scale=1-force*.035;
+      const tw=width/columns,th=height/rows,cx=(col+.5)*tw,cy=(row+.5)*th;
+      for(const [u,v] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]){
+        const x=(u-.5)*tw*scale,y=(v-.5)*th*scale;
+        vertices[cursor++]=cx+x*cosine-y*sine+dx*width;
+        vertices[cursor++]=cy+x*sine+y*cosine+dy*height;
+        vertices[cursor++]=(col+u)*tw;vertices[cursor++]=(row+v)*th;vertices[cursor++]=force;
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,geometry);gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,cursor),gl.DYNAMIC_DRAW);
+    gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.reduced,preference.matches?1:0);
+    gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,columns*rows*6);
+  };
+  const tick=(now:number)=>{
+    frame=0;if(paused||document.hidden||!visible||preference.matches){previous=0;return;}
+    const actualDt=previous?(now-previous)/1000:0;
+    const dt=Math.min(actualDt,.05);previous=now;elapsed+=dt;
+    const decay=Math.exp(-3.2*actualDt);for(let i=0;i<field.length;i++){field[i]*=decay;if(Math.abs(field[i])<.00015)field[i]=0;}
+    if(lastTouch&&now-lastTouch>220)target=0;
+    energy+=(target-energy)*(1.-Math.exp(-dt*(target>energy?14:3.5)));
+    draw();frame=requestAnimationFrame(tick);
+  };
+  const resume=()=>{if(!frame&&!paused&&!document.hidden&&visible&&!preference.matches)frame=requestAnimationFrame(tick);};
+  new ResizeObserver(()=>{const width=host.clientWidth,height=host.clientHeight;
+    const mobile=width<600;columns=mobile?6:5;rows=mobile?10:5;
+    gl.uniform2f(gridLocation,columns,rows);field.fill(0);
+    const dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(uniforms.size,width,height);draw();}).observe(host);
+  gl.uniform2f(uniforms.pointer,-1000,-1000);
+  const disturb=(event:PointerEvent)=>{
+    if(paused||preference.matches)return;
+    const rect=host.getBoundingClientRect();
+    const x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height;
+    const dx=pointerX<0?0:Math.max(-.16,Math.min(.16,x-pointerX));
+    const dy=pointerY<0?0:Math.max(-.16,Math.min(.16,y-pointerY));
+    for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
+      const distance=Math.hypot((col+.5)/columns-x,(row+.5)/rows-y);
+      const t=Math.max(0,Math.min(1,distance/(columns===6?.23:.34)));
+      const weight=1-t*t*(3-2*t),i=(row*columns+col)*2;
+      field[i]=Math.max(-.10,Math.min(.10,field[i]+dx*weight*1.05));
+      field[i+1]=Math.max(-.10,Math.min(.10,field[i+1]+dy*weight*1.05));
+      if(event.type==='pointerdown')field[i+1]+=.035*weight;
+    }
+    pointerX=x;pointerY=y;
+    gl.uniform2f(uniforms.pointer,x*rect.width,y*rect.height);target=1;lastTouch=performance.now();
+  };
+  host.addEventListener('pointerdown',event=>{
+    if(paused||preference.matches)return;
+    activePointer=event.pointerId;pointerX=pointerY=-1;
+    host.setPointerCapture(event.pointerId);disturb(event);
+  },{passive:true});
+  host.addEventListener('pointermove',event=>{
+    if(event.pointerType==='mouse'||event.pointerId===activePointer)disturb(event);
+  },{passive:true});
+  host.addEventListener('pointerleave',()=>{if(activePointer<0){target=0;pointerX=pointerY=-1;}});
+  const release=(event:PointerEvent)=>{
+    if(event.pointerId!==activePointer)return;
+    activePointer=-1;target=0;pointerX=pointerY=-1;
+    if(host.hasPointerCapture(event.pointerId))host.releasePointerCapture(event.pointerId);
+  };
+  host.addEventListener('pointerup',release,{passive:true});
+  host.addEventListener('pointercancel',release,{passive:true});
+  host.addEventListener('lostpointercapture',release,{passive:true});
+  toggle.addEventListener('click',()=>{paused=!paused;toggle.setAttribute('aria-pressed',String(paused));toggle.setAttribute('aria-label',paused?'Reanudar animación':'Pausar animación');if(paused){energy=target=0;field.fill(0);draw();}resume();});
+  preference.addEventListener('change',()=>{energy=target=0;field.fill(0);elapsed=0;draw();resume();});
+  document.addEventListener('visibilitychange',resume);
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;resume();}).observe(host);
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();host.classList.remove('is-ready');paused=true;});
+  host.classList.add('is-ready');draw();resume();
+}
