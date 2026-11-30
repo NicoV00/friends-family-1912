@@ -16,7 +16,7 @@ vec3 imageAt(vec2 p){
   float ny=abs((p.y-size.y*.5)/(size.y*.5));
   float arc=1.-sqrt(max(0.,1.-pow(min(1.,ny)*.98,2.)));
   float mobile=1.-smoothstep(600.,900.,size.x);
-  float expansion=mix(.58,.68,smoothstep(0.,size.y,p.y))+mobile*.05;
+  float expansion=mix(.58,.68,smoothstep(0.,size.y,p.y))+mobile*.13;
   float curvedWidth=.59+mobile*.02+expansion*arc;
   float squeeze=mix(curvedWidth,1.,reduced);
   float x=.5+(p.x/size.x-.5)/squeeze;

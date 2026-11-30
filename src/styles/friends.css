@@ -19,7 +19,7 @@
 .motion-toggle[aria-pressed="true"] .icon-pause{opacity:0;transform:scale(.8) rotate(12deg)}
 .motion-toggle:active{transform:scale(.92)}
 @media(hover:hover) and (pointer:fine){.motion-toggle:hover{color:var(--event-red);background:transparent;opacity:.75}}
-@media(max-width:999px){.tickets-jump{background:var(--event-red);color:#000;border:0;border-radius:999px;padding:12px 16px;top:calc(100svh - 52px);font-family:NeueEvent,Arial,sans-serif;letter-spacing:.02em}}
+@media(max-width:999px){.tickets-jump{background:var(--event-red);color:#fff;border:0;border-radius:999px;padding:12px 16px;top:calc(100svh - 52px);font-family:NeueEvent,Arial,sans-serif;letter-spacing:.02em}}
 @media(max-width:600px){.ticket-prices{align-items:baseline}.tickets h2{font-size:14px}.ticket-prices p{font-size:34px}.account{font-size:29px}.motion-toggle{top:8px;right:8px}}
 @media(prefers-reduced-motion:reduce){.motion-toggle{display:none}.motion-toggle g{transition:none}}
 @media(max-width:999px){.tickets-jump{font-size:14px;line-height:1.1;padding:13px 20px;border-radius:4px;letter-spacing:.01em;top:calc(100svh - 62px)}}
