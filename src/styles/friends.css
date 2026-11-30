@@ -46,3 +46,10 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 @media(min-width:1000px) and (hover:hover) and (pointer:fine){.size-toggle:hover{opacity:.75}}
 @media(min-width:1000px) and (prefers-reduced-motion:no-preference){.size-toggle{opacity:0}.intro .size-toggle{animation:blur-in .45s cubic-bezier(.23,1,.32,1) .9s both}}
 @media(prefers-reduced-motion:reduce){.event,.size-toggle g{transition:none}}
+.sound-toggle{position:absolute;top:8px;right:56px;z-index:2;width:48px;height:48px;padding:13px;display:grid;place-items:center;border:0;background:transparent;color:var(--event-red);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sound-toggle svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:square;stroke-linejoin:miter;overflow:visible}.sound-toggle .speaker{fill:currentColor;stroke:none}
+.sound-toggle g{transition:opacity 180ms var(--ease-out)}.sound-toggle .icon-on{opacity:0}.sound-toggle[aria-pressed="true"] .icon-on{opacity:1}.sound-toggle[aria-pressed="true"] .icon-off{opacity:0}
+.sound-toggle:active{transform:scale(.92)}.sound-toggle:focus-visible{outline:2px solid white;outline-offset:4px}
+@media(hover:hover) and (pointer:fine){.sound-toggle:hover{opacity:.75}}
+@media(min-width:1000px){.sound-toggle{top:14px;right:124px}}
+@media(prefers-reduced-motion:no-preference){.sound-toggle{opacity:0}.intro .sound-toggle{animation:blur-in .45s cubic-bezier(.23,1,.32,1) .9s both}}
