@@ -28,3 +28,21 @@
 @keyframes blur-in{from{opacity:0;filter:blur(14px)}to{opacity:1;filter:blur(0)}}
 @media(prefers-reduced-motion:no-preference){.tickets,.tickets-jump,.motion-toggle{opacity:0}.intro .tickets,.intro .tickets-jump,.intro .motion-toggle{animation:blur-in .45s cubic-bezier(.23,1,.32,1) .9s both}}
 .poster-fallback{visibility:hidden}.no-gl .poster-fallback{visibility:visible}
+html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}.poster-jump{display:none}@media(max-width:999px){.poster-jump{display:block;justify-self:start;padding:12px 14px;border:1px solid #a7d7f56b;color:#a7d7f5;font:700 11px/1 Arial,sans-serif;letter-spacing:.08em;text-decoration:none;touch-action:manipulation}.poster-jump:focus-visible{outline:2px solid currentColor;outline-offset:3px}}
+@media(max-width:999px){.poster-jump{background:transparent;color:var(--event-red);border:1.5px solid var(--event-red);border-radius:4px;padding:13px 20px;font:700 14px/1.1 NeueEvent,Arial,sans-serif;letter-spacing:.01em}}
+.size-toggle{display:none}
+@media(min-width:1000px){.size-toggle{position:absolute;top:14px;right:76px;z-index:2;width:48px;height:48px;padding:13px;display:grid;place-items:center;border:0;background:transparent;color:var(--event-red);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.size-toggle svg{display:block;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:square;overflow:visible}
+.size-toggle g{transform-origin:12px 12px;transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out)}
+.size-toggle .icon-shrink{opacity:0;transform:scale(.8)}
+.size-toggle[aria-pressed="true"] .icon-shrink{opacity:1;transform:scale(1)}
+.size-toggle[aria-pressed="true"] .icon-expand{opacity:0;transform:scale(.8)}
+.size-toggle:active{transform:scale(.92)}
+.size-toggle:focus-visible{outline:2px solid white;outline-offset:4px}
+.event{transition:grid-template-columns 420ms var(--ease-out)}
+.event.is-full{grid-template-columns:minmax(0,1fr) 0}
+.event.is-full .tickets{opacity:0;visibility:hidden;transition:opacity 200ms var(--ease-out),visibility 0s 200ms}
+.tickets{transition:opacity 260ms var(--ease-out) 160ms}}
+@media(min-width:1000px) and (hover:hover) and (pointer:fine){.size-toggle:hover{opacity:.75}}
+@media(min-width:1000px) and (prefers-reduced-motion:no-preference){.size-toggle{opacity:0}.intro .size-toggle{animation:blur-in .45s cubic-bezier(.23,1,.32,1) .9s both}}
+@media(prefers-reduced-motion:reduce){.event,.size-toggle g{transition:none}}

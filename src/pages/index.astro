@@ -24,7 +24,7 @@ import '../styles/friends.css';
   <link rel="preload" href="/palacio-salvo-cielo.png" as="image" />
 </head>
 <body>
-  <main>
+  <main id="top">
     <section class="event" aria-label="Family & Friends, Emile, sábado 19/12">
       <div class="moving-poster">
         <div class="poster-fallback" aria-hidden="true"><span>FAMILY</span><span>&amp; FRIENDS</span><span>EMILE SABADO 19/12</span><span>VINCENZO</span><span>ANTUAN1101</span><span>NIOZ</span></div>
@@ -36,10 +36,14 @@ import '../styles/friends.css';
       <aside id="tickets" class="tickets" aria-labelledby="tickets-title">
         <div class="ticket-prices"><h2 id="tickets-title">ENTRADAS</h2><p>1 X $500<br />2 X $800</p></div>
         <div class="ticket-payment"><p class="account">ITAU: <span>3170670</span></p><p class="reference"><strong>IMPORTANTE:</strong> Poner en referencia nombre completo correspondiente a cada entrada.</p></div>
+        <a class="poster-jump" href="#top">VER FLYER &uarr;</a>
       </aside>
+      <button class="size-toggle" type="button" aria-label="Pantalla completa" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g class="icon-expand"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></g><g class="icon-shrink"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" /></g></svg></button>
       <button class="motion-toggle" type="button" aria-label="Pausar animación" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g class="icon-pause"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></g><g class="icon-play"><path d="M7 3.5 21 12 7 20.5z" /></g></svg></button>
     </section>
   </main>
-  <script>import { initFriends } from '../lib/friends'; initFriends().catch(error=>{console.error(error);document.querySelector('.moving-poster')?.classList.add('no-gl');}).finally(()=>document.documentElement.classList.add('intro'));</script>
+  <script>import { initFriends } from '../lib/friends'; initFriends().catch(error=>{console.error(error);document.querySelector('.moving-poster')?.classList.add('no-gl');}).finally(()=>document.documentElement.classList.add('intro'));
+  const size=document.querySelector('.size-toggle'),event=document.querySelector('.event');
+  size?.addEventListener('click',()=>{const full=!event?.classList.contains('is-full');event?.classList.toggle('is-full',full);size.setAttribute('aria-pressed',String(full));size.setAttribute('aria-label',full?'Salir de pantalla completa':'Pantalla completa');});</script>
 </body>
 </html>
