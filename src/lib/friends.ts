@@ -42,10 +42,12 @@ void main(){
   gl_FragColor=vec4(rgb,1.);
 }`;
 
-async function makePoster(){
+async function makePoster(maxTextureSize:number){
   await document.fonts.load('100px ImpactEvent');
-  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1500;
+  const canvas=document.createElement('canvas');canvas.width=Math.min(2048,maxTextureSize);canvas.height=Math.min(4096,maxTextureSize);
   const ctx=canvas.getContext('2d')!;
+  // Keep the original poster layout in logical units, rasterized at high resolution.
+  ctx.scale(canvas.width/1200,canvas.height/1500);
   const lines=[['FAMILY',295],['& FRIENDS',137],['EMILE SABADO 19/12',145],['VINCENZO',350],['ANTUAN1101',240],['NIOZ',333]] as const;
   let y=8;
   ctx.fillStyle='#fff';ctx.font='200px ImpactEvent';ctx.textAlign='left';ctx.textBaseline='alphabetic';
@@ -61,10 +63,11 @@ async function makePoster(){
 export async function initFriends(){
   const host=document.querySelector<HTMLElement>('.moving-poster')!;
   const canvas=host.querySelector('canvas')!;
-  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power',preserveDrawingBuffer:true});
+  const gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:true});
   if(!gl)return;
-  const source=await makePoster();
-  const photograph=new Image();photograph.src='/palacio-salvo.jpg';await photograph.decode();
+  const maxTextureSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  const source=await makePoster(maxTextureSize);
+  const photograph=new Image();photograph.src='/palacio-salvo-hd.jpg';await photograph.decode();
   const compile=(type:number,code:string)=>{const shader=gl.createShader(type)!;gl.shaderSource(shader,code);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader)||'Shader error');return shader;};
   const program=gl.createProgram()!;gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'Link error');gl.useProgram(program);
   const geometry=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,geometry);
@@ -74,10 +77,21 @@ export async function initFriends(){
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
+  // Mipmaps stop fine glyph edges from shimmering in the curved waist.
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
+  if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   gl.uniform1i(gl.getUniformLocation(program,'poster'),0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photograph);
+  let photoSource:HTMLImageElement|HTMLCanvasElement=photograph;
+  if(Math.max(photograph.width,photograph.height)>maxTextureSize){
+    const fitted=document.createElement('canvas'),ratio=maxTextureSize/Math.max(photograph.width,photograph.height);
+    fitted.width=Math.round(photograph.width*ratio);fitted.height=Math.round(photograph.height*ratio);
+    fitted.getContext('2d')!.drawImage(photograph,0,0,fitted.width,fitted.height);photoSource=fitted;
+  }
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photoSource);
   gl.uniform1i(gl.getUniformLocation(program,'photograph'),1);
   gl.uniform2f(gl.getUniformLocation(program,'photoSize'),photograph.width,photograph.height);
   const uniforms=Object.fromEntries(['size','pointer','time','energy','reduced'].map(name=>[name,gl.getUniformLocation(program,name)]));
@@ -124,7 +138,7 @@ export async function initFriends(){
   new ResizeObserver(()=>{const width=host.clientWidth,height=host.clientHeight;
     const mobile=width<600;columns=mobile?6:5;rows=mobile?10:5;
     gl.uniform2f(gridLocation,columns,rows);field.fill(0);
-    const dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(uniforms.size,width,height);draw();}).observe(host);
+    const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(uniforms.size,width,height);draw();}).observe(host);
   gl.uniform2f(uniforms.pointer,-1000,-1000);
   const disturb=(event:PointerEvent)=>{
     if(paused||preference.matches)return;
