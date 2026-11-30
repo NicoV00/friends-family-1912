@@ -25,3 +25,5 @@
 @media(max-width:999px){.tickets-jump{font-size:14px;line-height:1.1;padding:13px 20px;border-radius:4px;letter-spacing:.01em;top:calc(100svh - 62px)}}
 
 .photo-credit{margin:22px 0 0;font:10px/1.4 Arial,sans-serif;color:#8aabc3}.photo-credit a{color:inherit;text-underline-offset:2px}
+@keyframes blur-in{from{opacity:0;filter:blur(14px)}to{opacity:1;filter:blur(0)}}
+@media(prefers-reduced-motion:no-preference){.tickets,.tickets-jump,.motion-toggle{opacity:0}.intro .tickets,.intro .tickets-jump,.intro .motion-toggle{animation:blur-in .45s cubic-bezier(.23,1,.32,1) .55s both}}
