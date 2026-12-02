@@ -1,3 +1,12 @@
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
-export default defineConfig({ integrations: [react()], devToolbar: { enabled: false } });
+import vercel from '@astrojs/vercel';
+
+export default defineConfig({
+  integrations: [react()],
+  devToolbar: { enabled: false },
+  output: 'server',
+  adapter: vercel({
+    webAnalytics: { enabled: true }
+  })
+});
