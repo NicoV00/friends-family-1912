@@ -1,4 +1,5 @@
 ---
+import Analytics from '@vercel/analytics/astro';
 import '../styles/friends.css';
 ---
 <!doctype html>
@@ -55,5 +56,6 @@ import '../styles/friends.css';
   addEventListener('pointerdown',first,true);addEventListener('keydown',first,true);
   const size=document.querySelector('.size-toggle'),event=document.querySelector('.event');
   size?.addEventListener('click',()=>{const full=!event?.classList.contains('is-full');event?.classList.toggle('is-full',full);size.setAttribute('aria-pressed',String(full));size.setAttribute('aria-label',full?'Salir de pantalla completa':'Pantalla completa');});</script>
+  <Analytics />
 </body>
 </html>
